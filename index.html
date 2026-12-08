@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>다독다독 Reading & Study Note</title>
+  <meta name="theme-color" content="#1F4E45" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="다독다독" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+  <!-- Barcode Scanner Library (html5-qrcode) -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
+</head>
+<body>
+
+  <!-- Top Header & User Switcher -->
+  <header class="app-header">
+    <div class="header-top">
+      <div class="brand-wrap">
+        <img src="./icons/icon-192.png" alt="다독다독" class="brand-logo" />
+        <div>
+          <span class="brand-title">다독다독</span>
+          <span class="brand-sub">Reading &amp; Study Note</span>
+        </div>
+      </div>
+      <div style="display:flex; gap:6px;">
+        <button class="icon-btn" id="btnToggleSound" title="효과음 켜기/끄기">🔊</button>
+        <button class="icon-btn" id="btnOpenSettings" title="설정 및 백업/초기화">⚙️</button>
+      </div>
+    </div>
+    <div class="profile-bar" id="profileBar"></div>
+  </header>
+
+  <main class="main-container">
+
+    <!-- ================= TAB 1: 기록입력 ================= -->
+    <section id="tab-input" class="tab-panel active">
+      <!-- 5 Sub-tabs -->
+      <div class="subtab-bar" id="inputSubtabs">
+        <button class="subtab-btn active" data-cat="ko">한글책</button>
+        <button class="subtab-btn" data-cat="en">영어책</button>
+        <button class="subtab-btn" data-cat="il">집중듣기</button>
+        <button class="subtab-btn" data-cat="el">흘려듣기</button>
+        <button class="subtab-btn" data-cat="study">학습</button>
+      </div>
+
+      <!-- Challenge Goal Banner (Shown for ko & en) -->
+      <div class="card challenge-card" id="challengeBanner">
+        <div class="card-title">
+          <span id="challengeTitleText">🎯 도전 한글책 목표</span>
+          <button class="btn btn-sm" style="background:rgba(255,255,255,0.2);color:#fff;" id="btnEditChallenge">목표 설정</button>
+        </div>
+        <div class="challenge-meta" id="challengePeriodText">기간을 설정해 목표 권수나 쪽수를 달성해 보세요!</div>
+        <div class="progress-track">
+          <div class="progress-fill" id="challengeProgressFill" style="width: 0%;"></div>
+        </div>
+        <div class="challenge-stats">
+          <span id="challengeCurrentText">0 / 0</span>
+          <span id="challengePercentText">0%</span>
+        </div>
+      </div>
+
+      <!-- Reading / Listening Input Form (ko, en, il, el) -->
+      <div class="card" id="bookInputCard">
+        <div class="card-title">
+          <span id="bookFormHeading">📖 한글책 기록하기</span>
+          <button class="btn btn-soft btn-sm" id="btnLoadInProgress">읽던 책 / 대출책 불러오기</button>
+        </div>
+
+        <!-- Barcode & Book Search -->
+        <div class="action-row">
+          <button type="button" class="btn btn-primary" style="flex:1;" id="btnScanBook">📷 바코드 스캔</button>
+          <button type="button" class="btn btn-coral" style="flex:1;" id="btnOpenBookSearch">🔍 도서 검색</button>
+        </div>
+
+        <!-- Cover preview when selected -->
+        <div class="book-preview" id="bookPreviewBox" style="display:none;">
+          <img id="previewCoverImg" class="book-cover-thumb" src="" alt="표지" />
+          <div style="flex:1; min-width:0;">
+            <div id="previewTitleText" style="font-weight:800;font-size:0.9rem;"></div>
+            <div id="previewAuthorText" style="font-size:0.78rem;color:var(--text-sub);"></div>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" id="btnClearPreview">초기화</button>
+        </div>
+
+        <form id="bookRecordForm">
+          <input type="hidden" id="bookCoverInput" />
+          <input type="hidden" id="bookIsbnInput" />
+          <input type="hidden" id="linkedLoanIdInput" />
+
+          <div class="form-grid-2">
+            <div>
+              <label class="field-label">날짜</label>
+              <input type="date" id="bookDateInput" required />
+            </div>
+            <div id="statusFieldWrap">
+              <label class="field-label">독서 상태</label>
+              <select id="bookStatusInput">
+                <option value="done">완독</option>
+                <option value="reading">읽는 중</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <label class="field-label" id="titleFieldLabel">책 제목 *</label>
+            <input type="text" id="bookTitleInput" placeholder="바코드 스캔·검색 또는 직접 입력" required />
+          </div>
+
+          <div class="form-grid-2">
+            <div>
+              <label class="field-label">저자 / 시리즈 (선택)</label>
+              <input type="text" id="bookAuthorInput" placeholder="저자 또는 음원명" />
+            </div>
+            <div id="pagesFieldWrap">
+              <label class="field-label">쪽수 (자동채움/수정)</label>
+              <input type="number" id="bookPagesInput" min="0" placeholder="예: 120" />
+            </div>
+          </div>
+
+          <!-- Listening Time Field (Shown for 집중듣기 / 흘려듣기) -->
+          <div class="form-row" id="listenTimeWrap" style="display:none;">
+            <label class="field-label">듣기 시간 (분) *</label>
+            <div class="chip-group" style="margin-bottom:8px;">
+              <button type="button" class="time-preset-chip" data-listen-min="15">+15분</button>
+              <button type="button" class="time-preset-chip" data-listen-min="20">+20분</button>
+              <button type="button" class="time-preset-chip" data-listen-min="30">+30분</button>
+              <button type="button" class="time-preset-chip" data-listen-min="45">+45분</button>
+              <button type="button" class="time-preset-chip" data-listen-min="60">+60분</button>
+              <button type="button" class="btn btn-outline btn-sm" id="btnResetListenMin">0분</button>
+            </div>
+            <input type="number" id="listenMinutesInput" min="0" placeholder="직접 분 입력 (예: 30)" />
+          </div>
+
+          <div class="form-row" id="ratingFieldWrap">
+            <label class="field-label">별점 (0.5점 단위)</label>
+            <div class="star-picker">
+              <input type="range" class="star-range" id="bookRatingInput" min="0.5" max="5" step="0.5" value="5" />
+              <span class="star-display" id="bookRatingDisplay">★ 5.0</span>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <label class="field-label">한줄 메모 (선택)</label>
+            <input type="text" id="bookMemoInput" placeholder="재미있었던 장면이나 메모를 남겨보세요" />
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block">기록 저장하기</button>
+        </form>
+      </div>
+
+      <!-- Study Input Form (study) -->
+      <div class="card" id="studyInputCard" style="display:none;">
+        <div class="card-title">
+          <span>✏️ 오늘의 학습 기록</span>
+          <button type="button" class="btn btn-soft btn-sm" id="btnManageSubjects">과목 편집</button>
+        </div>
+        <form id="studyRecordForm">
+          <div class="form-row">
+            <label class="field-label">날짜</label>
+            <input type="date" id="studyDateInput" required />
+          </div>
+
+          <div class="form-row">
+            <label class="field-label">과목 선택 *</label>
+            <div class="chip-group" id="studySubjectChips"></div>
+          </div>
+
+          <div class="form-row">
+            <label class="field-label">학습 시간 버튼 (누르면 더해집니다) *</label>
+            <div class="chip-group" style="margin-bottom:8px;">
+              <button type="button" class="time-preset-chip" data-study-min="10">+10분</button>
+              <button type="button" class="time-preset-chip" data-study-min="15">+15분</button>
+              <button type="button" class="time-preset-chip" data-study-min="20">+20분</button>
+              <button type="button" class="time-preset-chip" data-study-min="30">+30분</button>
+              <button type="button" class="time-preset-chip" data-study-min="45">+45분</button>
+              <button type="button" class="time-preset-chip" data-study-min="60">+60분</button>
+              <button type="button" class="btn btn-outline btn-sm" id="btnResetStudyMin">초기화</button>
+            </div>
+            <input type="number" id="studyMinutesInput" min="1" placeholder="학습 시간(분) 예: 60" required />
+          </div>
+
+          <div class="form-row">
+            <label class="field-label">교재명 / 학습 내용 (선택)</label>
+            <input type="text" id="studyMemoInput" placeholder="예: 수학 문제집 2장, 영어 단어 암기" />
+          </div>
+
+          <button type="submit" class="btn btn-coral btn-block">학습 기록 저장하기</button>
+        </form>
+      </div>
+
+      <!-- Recent Logs -->
+      <div class="card">
+        <div class="card-title">
+          <span>🕒 최근 기록</span>
+          <span style="font-size:0.76rem;color:var(--text-sub);" id="recentCountLabel"></span>
+        </div>
+        <div id="recentLogsList"></div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 2: 통계 ================= -->
+    <section id="tab-stats" class="tab-panel">
+      <div class="kpi-grid">
+        <div class="kpi-box">
+          <div class="kpi-val" id="statMonthBooks">0권</div>
+          <div class="kpi-lbl">이번 달 완독</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-val" id="statMonthPages">0p</div>
+          <div class="kpi-lbl">이번 달 읽은 쪽수</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-val" id="statMonthTime">0분</div>
+          <div class="kpi-lbl">듣기 + 학습 시간</div>
+        </div>
+      </div>
+
+      <!-- Monthly Calendar -->
+      <div class="card">
+        <div class="cal-header">
+          <button class="btn btn-outline btn-sm" id="btnPrevMonth">◀ 이전달</button>
+          <strong id="calMonthTitle" style="color:var(--deep-green);font-size:0.98rem;">2026년 12월</strong>
+          <button class="btn btn-outline btn-sm" id="btnNextMonth">다음달 ▶</button>
+        </div>
+        <div style="display:flex;gap:12px;font-size:0.73rem;color:var(--text-sub);margin-bottom:8px;">
+          <span><span class="dot dot-read" style="display:inline-block;"></span> 독서/듣기</span>
+          <span><span class="dot dot-study" style="display:inline-block;"></span> 학습</span>
+        </div>
+        <div class="cal-grid" id="calendarGrid"></div>
+        <div id="selectedDateLogs" style="margin-top:12px;border-top:1px solid var(--border-light);padding-top:10px;"></div>
+      </div>
+
+      <!-- Study Subject Split (영어 / 수학 / 그 외 / 전체) -->
+      <div class="card">
+        <div class="card-title">
+          <span>📊 이번 달 학습 &amp; 듣기 분석</span>
+        </div>
+        <div id="studySplitBars"></div>
+      </div>
+
+      <!-- 6-Month Trend -->
+      <div class="card">
+        <div class="card-title">
+          <span>📈 최근 6개월 독서량 추이</span>
+        </div>
+        <div id="monthlyTrendBars"></div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 3: 포트폴리오 ================= -->
+    <section id="tab-portfolio" class="tab-panel">
+      <div class="subtab-bar" id="portfolioFilterBar">
+        <button class="subtab-btn active" data-pfilter="all">전체</button>
+        <button class="subtab-btn" data-pfilter="ko">한글책</button>
+        <button class="subtab-btn" data-pfilter="en">영어책</button>
+        <button class="subtab-btn" data-pfilter="il">집중듣기</button>
+      </div>
+
+      <div class="card" style="padding:12px;">
+        <div style="display:flex;gap:8px;margin-bottom:12px;">
+          <input type="text" id="portfolioSearchInput" placeholder="읽은 책 제목·저자 검색" />
+        </div>
+        <div id="portfolioGrid" class="portfolio-grid"></div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 4: 도서관 ================= -->
+    <section id="tab-library" class="tab-panel">
+      <div class="card">
+        <div class="card-title">
+          <span>🏛️ 도서관 대출 등록</span>
+          <span style="font-size:0.76rem;color:var(--coral-dark);" id="activeLoanCountBadge">대출 중 0권</span>
+        </div>
+
+        <div class="action-row">
+          <button type="button" class="btn btn-primary" style="flex:1;" id="btnScanLoan">📷 바코드 대출 등록</button>
+          <button type="button" class="btn btn-coral" style="flex:1;" id="btnSearchLoanBook">🔍 제목 검색 등록</button>
+        </div>
+
+        <form id="loanForm">
+          <input type="hidden" id="loanCoverInput" />
+          <input type="hidden" id="loanIsbnInput" />
+          <input type="hidden" id="loanPagesInput" />
+
+          <div class="form-grid-2">
+            <div>
+              <label class="field-label">도서관 이름</label>
+              <input type="text" id="loanLibraryInput" list="libraryPresets" placeholder="예: 시립도서관" required />
+              <datalist id="libraryPresets"></datalist>
+            </div>
+            <div>
+              <label class="field-label">대출 기간</label>
+              <select id="loanPeriodSelect">
+                <option value="14">14일 (2주)</option>
+                <option value="7">7일 (1주)</option>
+                <option value="15">15일</option>
+                <option value="21">21일 (3주)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <label class="field-label">책 제목 *</label>
+            <input type="text" id="loanTitleInput" placeholder="바코드 스캔 또는 책 제목 입력" required />
+          </div>
+
+          <div class="form-grid-2">
+            <div>
+              <label class="field-label">청구기호 / 메모 (선택)</label>
+              <input type="text" id="loanCallNumInput" placeholder="예: 813.8-김" />
+            </div>
+            <div>
+              <label class="field-label">반납 예정일 *</label>
+              <input type="date" id="loanDueDateInput" required />
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block">대출 목록에 추가</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>📚 대출 중인 도서</span>
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-soft btn-sm" id="btnBatchCalendarAlarm">🔔 전체 반납전날 알림</button>
+          </div>
+        </div>
+        <p style="font-size:0.76rem;color:var(--text-sub);margin-bottom:10px;">
+          💡 <strong>반납전날 알림</strong>을 누르면 아이폰·안드로이드 기본 캘린더에 반납 하루 전 오전 9시 알림이 등록됩니다. <strong>독서기록 연동</strong>을 누르면 입력창에 책 정보가 바로 채워집니다.
+        </p>
+        <div id="activeLoansList"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>✅ 최근 반납 완료</span>
+          <button class="btn btn-outline btn-sm" id="btnClearReturned">반납내역 비우기</button>
+        </div>
+        <div id="returnedLoansList"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Bottom Navigation (4 Tabs) -->
+  <nav class="bottom-nav">
+    <button class="nav-item active" data-tab="tab-input">
+      <span class="nav-icon">✍️</span>
+      <span>기록입력</span>
+    </button>
+    <button class="nav-item" data-tab="tab-stats">
+      <span class="nav-icon">📊</span>
+      <span>통계</span>
+    </button>
+    <button class="nav-item" data-tab="tab-portfolio">
+      <span class="nav-icon">📚</span>
+      <span>포트폴리오</span>
+    </button>
+    <button class="nav-item" data-tab="tab-library">
+      <span class="nav-icon">🏛️</span>
+      <span>도서관</span>
+    </button>
+  </nav>
+
+  <!-- ================= MODALS ================= -->
+
+  <!-- 1. Barcode Scanner Modal (Unified with 2-stage beep + diriring!) -->
+  <div class="modal-backdrop" id="scannerModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span class="modal-title">📷 도서 ISBN 바코드 스캔</span>
+        <button class="btn btn-outline btn-sm" id="btnCloseScanner">닫기</button>
+      </div>
+      <p style="font-size:0.8rem;color:var(--text-sub);margin-bottom:10px;">
+        책 뒷면 바코드(978 / 979로 시작)를 사각형 안에 비춰주세요. 인식 즉시 짧은 '삑' 소리 후 책 정보를 불러오면 '디리링~' 완료음이 울립니다.
+      </p>
+      <div id="scannerReader"></div>
+      <div style="margin-top:12px;display:flex;gap:8px;">
+        <input type="text" id="manualIsbnInput" placeholder="바코드 번호(ISBN 13자리) 직접 입력" />
+        <button class="btn btn-primary" id="btnLookupManualIsbn" style="white-space:nowrap;">조회</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Book Title/Author Search Modal -->
+  <div class="modal-backdrop" id="bookSearchModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span class="modal-title">🔍 도서 검색 (쪽수·표지 자동채움)</span>
+        <button class="btn btn-outline btn-sm" id="btnCloseBookSearch">닫기</button>
+      </div>
+      <div style="display:flex;gap:8px;margin-bottom:12px;">
+        <input type="text" id="bookSearchQuery" placeholder="책 제목 또는 저자 입력" />
+        <button class="btn btn-coral" id="btnExecBookSearch" style="white-space:nowrap;">검색</button>
+      </div>
+      <div id="bookSearchResults" style="max-height:52vh;overflow-y:auto;"></div>
+    </div>
+  </div>
+
+  <!-- 3. Load In-Progress / Loaned Book Modal -->
+  <div class="modal-backdrop" id="loadBookModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span class="modal-title">📖 읽던 책 / 도서관 대출책 불러오기</span>
+        <button class="btn btn-outline btn-sm" id="btnCloseLoadBook">닫기</button>
+      </div>
+      <div id="loadBookList" style="max-height:58vh;overflow-y:auto;"></div>
+    </div>
+  </div>
+
+  <!-- 4. Challenge Goal Modal -->
+  <div class="modal-backdrop" id="challengeModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span class="modal-title" id="challengeModalTitle">🎯 도전 목표 설정</span>
+        <button class="btn btn-outline btn-sm" id="btnCloseChallengeModal">닫기</button>
+      </div>
+      <form id="challengeSetupForm">
+        <div class="form-grid-2">
+          <div>
+            <label class="field-label">시작일</label>
+            <input type="date" id="chalStartInput" required />
+          </div>
+          <div>
+            <label class="field-label">종료일</label>
+            <input type="date" id="chalEndInput" required />
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div>
+            <label class="field-label">목표 기준</label>
+            <select id="chalTypeInput">
+              <option value="books">목표 권수 (권)</option>
+              <option value="pages">목표 쪽수 (p)</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">목표 수치</label>
+            <input type="number" id="chalTargetInput" min="1" placeholder="예: 50" required />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">목표 저장</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 5. Settings, Profiles, Backup & Full Reset Modal -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span class="modal-title">⚙️ 사용자 관리 · 백업 · 초기화</span>
+        <button class="btn btn-outline btn-sm" id="btnCloseSettings">닫기</button>
+      </div>
+
+      <!-- Profile Management -->
+      <div class="card" style="margin-bottom:12px;">
+        <div class="card-title">👨‍👩‍👧‍👦 사용자(자녀) 프로필 관리</div>
+        <div id="settingsProfileList" style="margin-bottom:10px;"></div>
+        <div style="display:flex;gap:8px;">
+          <input type="text" id="newProfileNameInput" placeholder="새 이름 (예: 첫째, 도경)" />
+          <button class="btn btn-primary" id="btnAddProfile" style="white-space:nowrap;">추가</button>
+        </div>
+      </div>
+
+      <!-- Backup & Excel Export -->
+      <div class="card" style="margin-bottom:12px;">
+        <div class="card-title">💾 엑셀 내보내기 &amp; 데이터 백업</div>
+        <p style="font-size:0.78rem;color:var(--text-sub);margin-bottom:10px;">
+          모든 데이터는 서버 없이 이 휴대폰 안에만 안전하게 저장됩니다. 기기 변경 전에는 JSON 백업 파일을 저장해 두세요.
+        </p>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <button class="btn btn-soft btn-block" id="btnExportCsv">📊 엑셀(CSV) 파일 다운로드</button>
+          <button class="btn btn-primary btn-block" id="btnExportJson">📦 전체 백업 파일(JSON) 저장</button>
+          <label class="btn btn-outline btn-block" style="cursor:pointer;">
+            📂 백업 파일(JSON) 불러오기
+            <input type="file" id="inputImportJson" accept=".json,application/json" style="display:none;" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Sound Test & Full Data Wipe -->
+      <div class="card" style="margin-bottom:4px;border-color:#F3C5C5;">
+        <div class="card-title" style="color:var(--danger);">🧹 테스트 소리 확인 &amp; 전체 초기화</div>
+        <p style="font-size:0.78rem;color:var(--text-sub);margin-bottom:10px;">
+          테스트 입력 후 처음 상태로 깨끗이 비우고 싶을 때 아래 초기화 버튼을 누르세요. (지인 휴대폰에는 내 데이터가 전혀 전달되지 않습니다.)
+        </p>
+        <div style="display:flex;gap:8px;margin-bottom:8px;">
+          <button class="btn btn-outline btn-sm" style="flex:1;" id="btnTestBeep">🔊 인식음(삑) 테스트</button>
+          <button class="btn btn-outline btn-sm" style="flex:1;" id="btnTestDiriring">🎵 완료음(디리링) 테스트</button>
+        </div>
+        <button class="btn btn-danger btn-block" id="btnResetAllData">⚠️ 이 기기의 모든 데이터 초기화</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toastMsg">저장되었습니다!</div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
